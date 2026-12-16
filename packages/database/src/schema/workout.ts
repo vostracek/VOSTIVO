@@ -102,6 +102,12 @@ export const performedExercises = appSchema.table(
     // workout_sessions_user_id_idx above — the primary filter
     // `WorkoutHistoryService` applies.
     index("performed_exercises_exercise_ref_idx").on(table.exerciseRef),
+    // M1-PRE (V2 build-vs-rebuild perf baseline §12.3/§14): every
+    // per-session read (Progress workout detail, history set counts,
+    // progression evidence) filters performed_exercises by its session.
+    // Without this index those reads were Seq Scans that grow with the
+    // whole table (17.1 / 23.9 ms median at 1 000 synthetic athletes).
+    index("performed_exercises_workout_session_id_idx").on(table.workoutSessionId),
   ],
 );
 
