@@ -162,6 +162,13 @@
       "when": 1792440521800,
       "tag": "0022_sticky_miss_america",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797453797613,
+      "tag": "0023_slippery_selene",
+      "breakpoints": true
     }
   ]
 }
