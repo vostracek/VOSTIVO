@@ -1,4 +1,5 @@
 export * from "./prescription.js";
+export * from "./read-strength-prescription.js";
 export * from "./workout-session.js";
 export * from "./performed-exercise.js";
 export * from "./performed-set.js";
