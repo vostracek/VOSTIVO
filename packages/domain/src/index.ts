@@ -5,6 +5,7 @@ export * from "./result.js";
 export * from "./domain-event.js";
 export * from "./value-object.js";
 export * from "./rep-target.js";
+export * from "./training-domain.js";
 export * from "./exercise-identity.js";
 export * from "./identity/index.js";
 export * from "./load/index.js";

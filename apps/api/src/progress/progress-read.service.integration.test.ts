@@ -28,7 +28,7 @@ import {
   workoutSessions,
   type Database,
 } from "@vostivo/database";
-import { EXERCISE_EQUIPMENT_CATALOG_VERSION_V1, createEntityId, selectAvailableTimePrescription, type PrescribedExerciseV1, type WorkoutPrescriptionV1 } from "@vostivo/domain";
+import { EXERCISE_EQUIPMENT_CATALOG_VERSION_V1, StrengthPrescriptionReadFailure, createEntityId, selectAvailableTimePrescription, type PrescribedExerciseV1, type WorkoutPrescriptionV1 } from "@vostivo/domain";
 import { availableTimeApplicationFromPreview, type WorkoutPreviewV1 } from "@vostivo/contracts";
 import {
   applySystemProgression,
@@ -855,6 +855,24 @@ describe("ProgressReadService (real Postgres)", { timeout: 20_000 }, () => {
     const nextNoon = planReadAt(new Date("2026-10-21T12:00:00.000Z"));
     expect((await nextNoon.getCurrentPlanOverview(prague)).completedToday?.workoutSessionId).toBe(pragueDone.sessionId);
     expect(await nextNoon.getCurrentPlanOverview(newYork)).not.toHaveProperty("completedToday");
+  });
+
+  it("M1S1-PROGRESS-001: a historical snapshot without setType still reads exactly as before through the typed reader", async () => {
+    const { athlete, upperA } = await seedJourney();
+    const before = await service.getWorkoutDetail(athlete, upperA.sessionId);
+    await db.execute(sql`UPDATE app.workout_sessions SET prescription_snapshot = jsonb_set(prescription_snapshot, '{exercises}', (SELECT jsonb_agg(jsonb_set(e, '{sets}', (SELECT jsonb_agg(s - 'setType') FROM jsonb_array_elements(e->'sets') s))) FROM jsonb_array_elements(prescription_snapshot->'exercises') e)) WHERE id = ${upperA.sessionId}`);
+    const legacy = await service.getWorkoutDetail(athlete, upperA.sessionId);
+    // Same rows and sets; a legacy set without setType counts as working, exactly as `setType !== "WARM_UP"` always did.
+    expect(legacy.exercises.map((e) => [e.exerciseRef, e.sets.length])).toEqual(before.exercises.map((e) => [e.exerciseRef, e.sets.length]));
+    expect(legacy.exercises.map((e) => e.plannedWorkingSets)).toEqual([4, 2]);
+  });
+
+  it("M1S1-PROGRESS-002: an unreadable snapshot fails Progress reads with a typed error (mapped to the same HTTP 500 envelope as before)", async () => {
+    const { athlete, upperA } = await seedJourney();
+    await db.execute(sql`UPDATE app.workout_sessions SET prescription_snapshot = '{"name":"Broken"}'::jsonb WHERE id = ${upperA.sessionId}`);
+    await expect(service.getWorkoutDetail(athlete, upperA.sessionId)).rejects.toBeInstanceOf(StrengthPrescriptionReadFailure);
+    await expect(service.getWorkoutHistory(athlete, {})).rejects.toBeInstanceOf(StrengthPrescriptionReadFailure);
+    await expect(service.getExerciseHistory(athlete, "bench-press", {})).rejects.toBeInstanceOf(StrengthPrescriptionReadFailure);
   });
 
   it("PROGRESS-A-008: an athlete without history gets a calm empty overview", async () => {

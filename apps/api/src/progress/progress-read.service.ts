@@ -15,7 +15,7 @@ import {
   workoutSessions,
   type Database,
 } from "@vostivo/database";
-import { exerciseEquipmentCatalogV1, resolveScheduleDateContext, type PrescribedSetV1, type WorkoutPrescriptionV1 } from "@vostivo/domain";
+import { exerciseEquipmentCatalogV1, requireStrengthPrescription, resolveScheduleDateContext, type PrescribedSetV1, type WorkoutPrescriptionV1 } from "@vostivo/domain";
 import type {
   ExerciseHistoryPageV1,
   ProgressImprovementV1,
@@ -227,7 +227,7 @@ export class ProgressReadService {
       exerciseRef,
       displayName,
       exposures: page.map((r) => {
-        const snapshot = r.prescriptionSnapshot as WorkoutPrescriptionV1;
+        const snapshot = requireStrengthPrescription(r.prescriptionSnapshot);
         const prescribed = snapshot.exercises.find((e) => e.prescriptionExerciseId === r.prescriptionExerciseId);
         const completedAt = requireApplied(r.completedAt);
         return {
@@ -418,8 +418,8 @@ export class ProgressReadService {
     return rows.map((row) => ({
       id: row.id,
       plannedWorkoutId: row.plannedWorkoutId,
-      // Trusted internal write (the START command's validated prescription), same as the progression evidence reader.
-      snapshot: row.prescriptionSnapshot as WorkoutPrescriptionV1,
+      // The START command's validated prescription; an unreadable snapshot fails the read exactly as before (HTTP 500).
+      snapshot: requireStrengthPrescription(row.prescriptionSnapshot),
       startedAt: row.startedAt,
       completedAt: requireApplied(row.completedAt),
       cursorCompletedAt: row.cursorCompletedAt,

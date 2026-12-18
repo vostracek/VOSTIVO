@@ -1,7 +1,8 @@
 # M1 implementation contract and Slice 1 handoff
 
-- **Status**: READY FOR IMPLEMENTATION once the owner explicitly authorizes
-  it. Nothing here is implemented.
+- **Status**: Slice 1 IMPLEMENTED and TESTED (PC) on branch
+  `m1/strength-prescription-reader` (2026-12-18); not TESTED (HW). The rest
+  of M1 (§1) is not implemented. Slice 2: [`M1-SLICE-2-HANDOFF.md`](./M1-SLICE-2-HANDOFF.md).
 - **Source**: [ADR-0012](../../adr/0012-sport-discriminator-owning-domain.md)
   (ACCEPTED 2026-12-17, R1–R7 with C1–C4) and the M0 decision summary
   ([`VOSTIVO_V2_M0_DECISION_SUMMARY.md`](../product/VOSTIVO_V2_M0_DECISION_SUMMARY.md)
@@ -44,12 +45,20 @@ one Draft PR, merge only with owner approval.
    `readStrengthPrescription(value: unknown): Result<WorkoutPrescriptionV1, StrengthPrescriptionReadError>`
    in the package that owns `WorkoutPrescriptionV1`, with no infrastructure
    dependency (`pnpm boundaries:check` reports 0 violations).
-   - It checks exactly what the code dereferences today: an object,
-     `prescriptionId` (string), `exercises[]`, and on each exercise
-     `prescriptionExerciseId` (string) and `sets[]`.
-   - Historical compatibility: a set without `setType` gets the same default
-     that `normalizeStoredPrescription` applies today (rule unchanged).
-     Unknown fields are kept; the snapshot is never rewritten.
+   - **As implemented (C4 takes precedence over the first draft of this
+     handoff):** it checks only the structural envelope whose dereference
+     already throws today: the document is an object, `exercises` is an
+     array of objects, and every `sets` is an array of objects. Leaf fields
+     (`prescriptionId`, `name`, `prescriptionExerciseId`, …) are not
+     checked, because today's readers tolerate their absence and the START
+     boundary already validates them (`isPrescriptionShapeValid`); checking
+     them could reject snapshots that read fine today.
+   - **As implemented:** the reader never copies or normalizes; it returns
+     the same object. The `setType` default stays only in the mobile
+     `normalizeStoredPrescription` (now layered on the reader), because the
+     server's Progress counts sets by `setType` and a server-side default
+     would change API output for legacy snapshots.
+   - Unknown fields are kept; the snapshot is never rewritten.
    - Errors are typed (`kind`: `NOT_AN_OBJECT`, `MISSING_FIELD`,
      `INVALID_FIELD`, plus a path) and never echo snapshot content.
 3. Replace all 6 production casts (C1), with the behaviour in §3.

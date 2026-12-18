@@ -41,7 +41,10 @@ CONFLICT-1 (Coached = relationship, derived UI state) and CONFLICT-2 (status
 vocabulary) are signed off. **M0 is PASS (2026-12-18)**: decisions complete
 2026-12-17, docs Draft PR created (item 20). Every M0 decision is
 recorded in `docs/product/VOSTIVO_V2_M0_DECISION_SUMMARY.md` §10. ADR-0012
-is **ACCEPTED** (R1–R7 + C1–C4) but **not implemented**; ADR-0011 is
+is **ACCEPTED** (R1–R7 + C1–C4); only **M1 Slice 1** is implemented
+(`TrainingDomain` = `STRENGTH`, typed `readStrengthPrescription`, zero
+unchecked prescription casts; no schema change). `owning_domain`, worker
+routing and reader filters (Slice 2) are not implemented; ADR-0011 is
 accepted only for the Shared Core boundaries D1–D6 and D12. The M1-PRE index
 (migration 0023, PR #11) is merged but has not been rolled out to any live
 database; no M1 migration may enter a release before 0023 is rolled out and
@@ -2089,7 +2092,9 @@ complete Expert program builder have started.
   owner-approved rollout checklist for migration 0023 (no M1 migration
   enters a release before it is verified). `M1-SLICE-1-HANDOFF.md`: the M1
   implementation contract and the Slice 1 handoff (typed Strength
-  prescription reader, no migration).
+  prescription reader, no migration; implemented). `M1-SLICE-2-HANDOFF.md`:
+  `owning_domain`, immutability, Strength-only worker routing, reader
+  filters, old-client compatibility (gated on the 0023 rollout).
 - **`README.md`** — what this repo is, layout, install, commands.
 - **`docs/architecture/`** — `FOUNDATION.md`: topology, dependency
   directions, enforced boundaries, SQLCipher/key-management detail,

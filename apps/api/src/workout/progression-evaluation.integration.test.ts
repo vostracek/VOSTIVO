@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { PgBoss } from "pg-boss";
 import {
   createDatabaseClient as openDatabaseClient,
@@ -21,7 +21,7 @@ import {
   plannedSets,
   plannedWorkoutOccurrenceClaims,
 } from "@vostivo/database";
-import { createEntityId, type WorkoutPrescriptionV1 } from "@vostivo/domain";
+import { StrengthPrescriptionReadFailure, createEntityId, type WorkoutPrescriptionV1 } from "@vostivo/domain";
 import type { CompleteSetCommandV1, FinishWorkoutSessionCommandV1, ReopenSetCommandV1, StartWorkoutSessionCommandV1 } from "@vostivo/contracts";
 import { ensureProgressionEvaluateSessionQueues, ProgressionEvaluationService, WorkoutHistoryService } from "@vostivo/progression-application";
 import { processWorkoutCommand } from "./workout-command-processing.js";
@@ -372,6 +372,30 @@ describe("ProgressionEvaluationService (real Postgres)", () => {
     if (outcome.status !== "PERSISTED") throw new Error("expected PERSISTED");
     expect(outcome.decision.data.decisionType).toBe("MAINTAIN_LOAD_BUILD_REPS");
     expect(outcome.decision.data.reasonCode).toBe("REPS_PROGRESSING");
+
+    await cleanup();
+  });
+
+  it("M1S1-PROG-001: an unreadable PRIOR snapshot is excluded (never fabricated, never a crash) — ADR-0012 C4", async () => {
+    const prior = await runCompletedSession(userId, { reps: [10, 9, 9] });
+    const anchor = await runCompletedSession(userId, { reps: [11, 10, 9] });
+    await db.execute(sql`UPDATE app.workout_sessions SET prescription_snapshot = '{"name":"Broken"}'::jsonb WHERE id = ${prior.workoutSessionId}`);
+
+    const outcome = await service.evaluateAndPersist({ userId }, anchor);
+    expect(outcome.status).toBe("PERSISTED");
+    if (outcome.status !== "PERSISTED") throw new Error("expected PERSISTED");
+    // Only the anchor remains as evidence — exactly what an excluded prior exposure means.
+    expect(outcome.decision.data.evidenceStrength).toBe("SINGLE_EXPOSURE");
+
+    await cleanup();
+  });
+
+  it("M1S1-PROG-002: an unreadable ANCHOR snapshot fails the evaluation with a typed error and persists nothing (job fails and is retried, as before)", async () => {
+    const anchor = await runCompletedSession(userId, { reps: [12, 12, 12] });
+    await db.execute(sql`UPDATE app.workout_sessions SET prescription_snapshot = '{"name":"Broken"}'::jsonb WHERE id = ${anchor.workoutSessionId}`);
+
+    await expect(service.evaluateAndPersist({ userId }, anchor)).rejects.toBeInstanceOf(StrengthPrescriptionReadFailure);
+    expect(await db.select({ id: progressionDecisions.id }).from(progressionDecisions).where(eq(progressionDecisions.userId, userId))).toEqual([]);
 
     await cleanup();
   });

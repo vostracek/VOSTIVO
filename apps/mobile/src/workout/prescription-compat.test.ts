@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { StrengthPrescriptionReadFailure } from "@vostivo/domain";
 import { normalizeStoredPrescription } from "./prescription-compat.js";
 
 /**
@@ -64,5 +65,29 @@ describe("normalizeStoredPrescription — Progression Prerequisites V1 backward 
     expect(normalized.exercises[0]?.sets[0]?.setType).toBe("WORKING");
     expect(normalized.exercises[1]?.sets[0]?.setType).toBe("WORKING");
     expect(normalized.exercises[1]?.sets[1]?.setType).toBe("WORKING");
+  });
+});
+
+describe("normalizeStoredPrescription — ADR-0012 M1 Slice 1 typed reader", () => {
+  it("M1S1-COMPAT-001: an unreadable stored document throws a typed StrengthPrescriptionReadFailure (previously a TypeError at the same point)", () => {
+    expect(() => normalizeStoredPrescription(null)).toThrow(StrengthPrescriptionReadFailure);
+    expect(() => normalizeStoredPrescription({ name: "no exercises" })).toThrow(StrengthPrescriptionReadFailure);
+    expect(() => normalizeStoredPrescription({ exercises: [{ sets: [null] }] })).toThrow(StrengthPrescriptionReadFailure);
+  });
+
+  it("M1S1-COMPAT-002: the result for valid data deep-equals the pre-Slice-1 normalization (cast + setType default)", () => {
+    const raw = rawPrescriptionMissingSetType() as { exercises: { sets: Record<string, unknown>[] }[] };
+    const expected = {
+      ...(raw as object),
+      exercises: raw.exercises.map((exercise) => ({ ...exercise, sets: exercise.sets.map((set) => ({ ...set, setType: set["setType"] ?? "WORKING" })) })),
+    };
+    expect(normalizeStoredPrescription(raw)).toEqual(expected);
+  });
+
+  it("M1S1-COMPAT-003: the stored document itself is never mutated", () => {
+    const raw = rawPrescriptionMissingSetType();
+    const before = JSON.stringify(raw);
+    normalizeStoredPrescription(raw);
+    expect(JSON.stringify(raw)).toBe(before);
   });
 });
