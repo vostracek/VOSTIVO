@@ -1,5 +1,5 @@
 import type { StartWorkoutSessionCommandV1, WorkoutCommandV1 } from "@vostivo/contracts";
-import { validateAvailableTimeApplication, type WorkoutPrescriptionV1 } from "@vostivo/domain";
+import { readStrengthPrescription, validateAvailableTimeApplication } from "@vostivo/domain";
 import type { WorkoutCommandDto } from "./dto/workout-command.dto.js";
 
 /**
@@ -20,6 +20,11 @@ export function toWorkoutCommandV1(dto: WorkoutCommandDto): WorkoutCommandV1 | n
       ) {
         return null;
       }
+      // ADR-0012 C4: the typed reader checks a strict subset of
+      // `isPrescriptionShapeValid`, so it accepts every START accepted today;
+      // the `ok` check is a defensive typed narrowing, never a new rejection.
+      const prescription = readStrengthPrescription(dto.prescription);
+      if (!prescription.ok) return null;
       const start: StartWorkoutSessionCommandV1 = {
         commandId: dto.commandId,
         type: "START_WORKOUT_SESSION_V1",
@@ -29,7 +34,7 @@ export function toWorkoutCommandV1(dto: WorkoutCommandDto): WorkoutCommandV1 | n
         // Stored/consumed as an opaque, versioned document — see
         // docs/architecture/WORKOUT-DATA-INTEGRITY.md for why deep
         // per-field validation of the snapshot is deferred.
-        prescription: dto.prescription as unknown as WorkoutPrescriptionV1,
+        prescription: prescription.value,
         startedAt: dto.startedAt,
       };
       // Available-Time Adaptation V1 Slice C: absent on an ordinary START,

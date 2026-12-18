@@ -7,7 +7,7 @@ import {
   type Database,
 } from "@vostivo/database";
 import { resolveOccurrenceSessionRoles } from "./planned-occurrence-authority.js";
-import { createEntityId, type WorkoutPrescriptionV1 } from "@vostivo/domain";
+import { createEntityId, readStrengthPrescription, requireStrengthPrescription } from "@vostivo/domain";
 import {
   evaluateProgression,
   type ProgressionDecisionDataV1,
@@ -160,7 +160,8 @@ export class ProgressionEvaluationService {
       return { status: "NOT_CANONICAL_OCCURRENCE_SESSION" };
     }
 
-    const anchorSnapshot = anchorRow.prescriptionSnapshot as WorkoutPrescriptionV1;
+    // ADR-0012 C4: an unreadable anchor snapshot throws (the job fails and pg-boss retries), as before.
+    const anchorSnapshot = requireStrengthPrescription(anchorRow.prescriptionSnapshot);
     const anchorSnapshotExercise = anchorSnapshot.exercises.find((exercise) => exercise.prescriptionExerciseId === anchorRow.prescriptionExerciseId);
     if (anchorSnapshotExercise?.substitution !== undefined) {
       return { status: "TEMPORARY_SUBSTITUTION_NOT_EVALUATED" };
@@ -297,8 +298,9 @@ export class ProgressionEvaluationService {
       if (session === undefined || session.status !== "COMPLETED") continue;
       if (roles.get(session.id) === "SECONDARY") continue;
 
-      const snapshot = session.prescriptionSnapshot as WorkoutPrescriptionV1;
-      const context = reconstructPrescriptionContext(snapshot, group.prescriptionExerciseId);
+      const read = readStrengthPrescription(session.prescriptionSnapshot);
+      if (!read.ok) continue; // unreadable snapshot — excluded, never fabricated (ADR-0012 C4)
+      const context = reconstructPrescriptionContext(read.value, group.prescriptionExerciseId);
       if (context === null) continue; // cannot reconstruct — excluded, never fabricated (not a "prescription changed" case)
 
       const hasUnmatchedWorkingSet = group.sets.some(

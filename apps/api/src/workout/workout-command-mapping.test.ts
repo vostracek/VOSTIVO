@@ -56,3 +56,34 @@ describe("toWorkoutCommandV1 — START with optional Available-Time application"
     expect(toWorkoutCommandV1(startDto({ availableTimeApplication: application as unknown as Record<string, unknown> }))).toBeNull();
   });
 });
+
+describe("toWorkoutCommandV1 — ADR-0012 M1 Slice 1 typed prescription reader (C4)", () => {
+  it("M1S1-MAP-001: a valid START carries the exact same prescription object (no copy, no rewrite)", () => {
+    const dto = startDto({
+      prescription: {
+        schemaVersion: 1,
+        prescriptionId: id(1),
+        name: "Upper Body A",
+        exercises: [{ prescriptionExerciseId: id(10), exerciseRef: "bench-press", displayName: "Bench Press", order: 0, sets: [{ prescriptionSetId: id(101), order: 0 }] }],
+      },
+    });
+    const command = toWorkoutCommandV1(dto);
+    expect(command?.type).toBe("START_WORKOUT_SESSION_V1");
+    expect(command && "prescription" in command ? command.prescription : undefined).toBe(dto.prescription);
+  });
+
+  it("M1S1-MAP-002: a legacy START without setType/restSeconds/targets is still accepted (never stricter than today)", () => {
+    const dto = startDto({
+      prescription: { schemaVersion: 1, prescriptionId: id(1), name: "Legacy", exercises: [{ prescriptionExerciseId: id(10), exerciseRef: null, displayName: "Row", order: 0, sets: [{ prescriptionSetId: id(101), order: 0 }] }] },
+    });
+    expect(toWorkoutCommandV1(dto)).not.toBeNull();
+  });
+
+  it.each([
+    ["exercises missing", { schemaVersion: 1, prescriptionId: id(1), name: "X" }],
+    ["a null set", { schemaVersion: 1, prescriptionId: id(1), name: "X", exercises: [{ prescriptionExerciseId: id(10), exerciseRef: null, displayName: "Row", order: 0, sets: [null] }] }],
+    ["sets not an array", { schemaVersion: 1, prescriptionId: id(1), name: "X", exercises: [{ prescriptionExerciseId: id(10), exerciseRef: null, displayName: "Row", order: 0, sets: {} }] }],
+  ])("M1S1-MAP-003: a structurally broken prescription (%s) is still REJECTED exactly as before", (_label, prescription) => {
+    expect(toWorkoutCommandV1(startDto({ prescription: prescription as unknown as Record<string, unknown> }))).toBeNull();
+  });
+});

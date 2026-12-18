@@ -1,4 +1,4 @@
-import type { WorkoutPrescriptionV1 } from "@vostivo/domain";
+import { requireStrengthPrescription, type WorkoutPrescriptionV1 } from "@vostivo/domain";
 
 /**
  * Backward-compatibility patch for a real bug found during Progression
@@ -22,9 +22,15 @@ import type { WorkoutPrescriptionV1 } from "@vostivo/domain";
  * pre-existing opaque documents frozen before the field existed.
  * `schemaVersion` correctly stays `1` — this is an additive,
  * backward-compatible read-time default, not a breaking contract change.
+ *
+ * ADR-0012 M1 Slice 1: the structural envelope is now read through the
+ * shared typed `requireStrengthPrescription` (no unchecked cast). An
+ * unreadable document throws a typed `StrengthPrescriptionReadFailure` at
+ * the same point that previously threw a `TypeError`; valid documents are
+ * handled exactly as before.
  */
 export function normalizeStoredPrescription(value: unknown): WorkoutPrescriptionV1 {
-  const prescription = value as WorkoutPrescriptionV1;
+  const prescription = requireStrengthPrescription(value);
   return {
     ...prescription,
     exercises: prescription.exercises.map((exercise) => ({
