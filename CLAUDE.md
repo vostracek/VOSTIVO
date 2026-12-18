@@ -5,19 +5,66 @@ session working in this repository — not just an instruction file. Read it
 before making any non-trivial change, and keep it current (see
 "Maintenance rule" at the end).
 
+## Multisport product contract (MANDATORY CHECK)
+
+**Binding source of truth:**
+[`docs/product/VOSTIVO_MULTISPORT_PRODUCT_CONTRACT.md`](docs/product/VOSTIVO_MULTISPORT_PRODUCT_CONTRACT.md)
+(approved 2026-12-11). Implementation state:
+[`docs/product/MULTISPORT-GAP-MATRIX.md`](docs/product/MULTISPORT-GAP-MATRIX.md).
+
+> ONE BRAND. MULTIPLE DISCIPLINES. ONE ATHLETE IDENTITY. SPORT-SPECIFIC
+> TRAINING AND PROGRESS.
+
+Before any product, domain, schema, sync, engine, onboarding or UX change,
+check it against **all** principles MS-1..MS-19 and answer explicitly:
+
+1. Is this **Shared Core** or a **sport vertical** (Strength / Functional
+   Fitness / Running / Combat)? Sport logic never goes into Core; Core is
+   never named after one sport.
+2. Does it treat **Strength sets as a universal model**, or let one sport's
+   results feed another sport's engine? Either is forbidden (MS-6).
+3. Does it keep **training experience** (Beginner/Intermediate/Advanced, per
+   sport) separate from **product mode** (Guided/Adaptive/Expert)? (MS-8 —
+   note the existing `experienceMode` field is the _product mode_.)
+4. Is every status claim labelled `DESIGNED` / `IMPLEMENTED` /
+   `TESTED (PC)` / `TESTED (HW)` / `BLOCKED` / `FUTURE`, never conflated?
+   (MS-9; older docs' `DEVICE-VERIFIED` = `TESTED (HW)`)
+
+5. Does it fit the V2 product model and roadmap
+   ([`docs/product/VOSTIVO_V2_PRODUCT_MODEL.md`](docs/product/VOSTIVO_V2_PRODUCT_MODEL.md)),
+   and does it respect ADR-0012 (sport discriminator; until it is implemented,
+   **no second sport may create or finish a session**)?
+
+The owner's original contract V1 is reconciled into the contract (Annex A,
+verbatim, SHA-256 verified, 2026-12-14); rules only in V1 are MS-14..MS-19.
+CONFLICT-1 (Coached = relationship, derived UI state) and CONFLICT-2 (status
+vocabulary) are signed off. **M0 is PASS (2026-12-18)**: decisions complete
+2026-12-17, docs Draft PR created (item 20). Every M0 decision is
+recorded in `docs/product/VOSTIVO_V2_M0_DECISION_SUMMARY.md` §10. ADR-0012
+is **ACCEPTED** (R1–R7 + C1–C4) but **not implemented**; ADR-0011 is
+accepted only for the Shared Core boundaries D1–D6 and D12. The M1-PRE index
+(migration 0023, PR #11) is merged but has not been rolled out to any live
+database; no M1 migration may enter a release before 0023 is rolled out and
+verified on its own. A conflict with the
+contract follows the **Mandatory principle** below: STOP, REPORT, PROPOSE.
+
 ## Product
 
-Vostivo is a mobile-first strength/hypertrophy training system. Its core
-promise: **training that keeps pace with you** — the plan adapts to real
+Vostivo is a mobile-first **multisport** training platform (see the contract
+above). **Strength/Hypertrophy is the first product vertical and the only one
+implemented today**; Functional Fitness is in design (ADR-0011: Shared Core boundaries accepted, FF details proposed);
+Running and Combat are future verticals. Its core promise: **training that keeps pace with you** — the plan adapts to real
 life (missed sessions, fatigue, available equipment, time) without losing
 long-term direction.
 
-- **Target V1 user**: an intermediate-to-advanced strength/hypertrophy
+- **Target V1 (Strength vertical) user**: an intermediate-to-advanced strength/hypertrophy
   athlete who already knows how to train, wants a plan that stays coherent
   when life gets in the way, and wants their training history to actually
   mean something (not just a workout logger).
-- **V1 scope**: strength/hypertrophy training only. Not a general fitness
-  tracker, not a CrossFit/conditioning system, not a nutrition app.
+- **Current release scope**: the Strength/Hypertrophy vertical only — this
+  is a _release-order_ decision, not the product's identity. Other sports
+  arrive as their own verticals on the shared Core (contract MS-4..MS-7),
+  never by stretching Strength models. Not a nutrition app.
 - **Core principle**: _smallest necessary change without losing long-term
   direction_ — when reality diverges from the plan, Vostivo makes the
   minimal adjustment that keeps the athlete on track, rather than either
@@ -2026,6 +2073,23 @@ complete Expert program builder have started.
 
 ## Documentation map
 
+- **`docs/product/`** — `VOSTIVO_MULTISPORT_PRODUCT_CONTRACT.md`: the binding
+  multisport product contract (MS-1..MS-13) — mandatory check, see top of this
+  file. `VOSTIVO_V2_PRODUCT_MODEL.md`: V2 product model, M0 decisions
+  (APPROVED vs PROPOSED), roadmap M0–M8 with P/T/H acceptance criteria.
+  Training methodology (VATE) is kept outside this public repository and is
+  PROPOSED / under expert review — never treat any training heuristic as
+  approved. No automatic MAJOR block change, ever.
+  `VOSTIVO_V2_M0_DECISION_SUMMARY.md`: one-page APPROVED / PROPOSED /
+  needs-expert-validation summary and what remains for M0 PASS and M1 GO.
+  `MULTISPORT-GAP-MATRIX.md`: designed vs implemented vs
+  device-verified state per area, and the list of docs that still describe
+  Vostivo as Strength-only.
+- **`docs/engineering/`** — `MIGRATION-0023-ROLLOUT.md`: the separate,
+  owner-approved rollout checklist for migration 0023 (no M1 migration
+  enters a release before it is verified). `M1-SLICE-1-HANDOFF.md`: the M1
+  implementation contract and the Slice 1 handoff (typed Strength
+  prescription reader, no migration).
 - **`README.md`** — what this repo is, layout, install, commands.
 - **`docs/architecture/`** — `FOUNDATION.md`: topology, dependency
   directions, enforced boundaries, SQLCipher/key-management detail,
