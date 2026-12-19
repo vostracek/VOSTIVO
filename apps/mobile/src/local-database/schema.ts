@@ -23,6 +23,9 @@ export const localWorkoutSessions = sqliteTable("local_workout_sessions", {
   // Available-Time Adaptation V1 Slice C — immutable, written once at start;
   // null for an ordinary (unadjusted) session.
   availableTimeApplicationJson: text("available_time_application_json"),
+  // ADR-0012: STRENGTH for every session in M1 (column default, local
+  // migration 0013); never sent on the wire in M1.
+  owningDomain: text("owning_domain").notNull().default("STRENGTH"),
   startedAt: text("started_at").notNull(),
   status: text("status").notNull().default("ACTIVE"),
   // Set exactly once, by finishWorkoutSession() (Active Workout Core

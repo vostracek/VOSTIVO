@@ -27,6 +27,7 @@ const EXPECTED_MIGRATION_IDS = [
   "0010_local_workout_sessions_finish_seq",
   "0011_local_performed_sets_set_type",
   "0012_local_workout_sessions_available_time_application",
+  "0013_local_workout_sessions_owning_domain",
 ];
 
 class SimulatedCrash extends Error {}
@@ -201,6 +202,7 @@ describe("CC-01 local migrations (real SQLite)", () => {
     "0010_local_workout_sessions_finish_seq",
     "0011_local_performed_sets_set_type",
     "0012_local_workout_sessions_available_time_application",
+    "0013_local_workout_sessions_owning_domain",
   ])("CC01-MIG-006 (D-MIG-1 repaired): a crash between ALTER TABLE and recording is recoverable — %s", (id) => {
     migrateUntilCrash(native, { crashBeforeRecording: id });
 

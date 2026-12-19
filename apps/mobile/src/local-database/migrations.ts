@@ -263,6 +263,17 @@ export const LOCAL_MIGRATIONS: readonly LocalMigration[] = Object.freeze([
     column: { name: "available_time_application_json", type: "TEXT", notNull: false, defaultValue: null },
     statement: `ALTER TABLE local_workout_sessions ADD COLUMN available_time_application_json TEXT;`,
   },
+  {
+    // ADR-0012 M1 Slice 2: the session's training domain. Every existing
+    // and every new local session is STRENGTH purely by the constant
+    // default (no rewrite, no inference). Local only: the M1 client never
+    // sends `owningDomain` on the wire (R4) — absent means STRENGTH.
+    id: "0013_local_workout_sessions_owning_domain",
+    kind: "ADD_COLUMN",
+    table: "local_workout_sessions",
+    column: { name: "owning_domain", type: "TEXT", notNull: true, defaultValue: "'STRENGTH'" },
+    statement: `ALTER TABLE local_workout_sessions ADD COLUMN owning_domain TEXT NOT NULL DEFAULT 'STRENGTH';`,
+  },
 ] satisfies LocalMigration[]);
 
 /**
