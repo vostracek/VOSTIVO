@@ -41,14 +41,19 @@ CONFLICT-1 (Coached = relationship, derived UI state) and CONFLICT-2 (status
 vocabulary) are signed off. **M0 is PASS (2026-12-18)**: decisions complete
 2026-12-17, docs Draft PR created (item 20). Every M0 decision is
 recorded in `docs/product/VOSTIVO_V2_M0_DECISION_SUMMARY.md` §10. ADR-0012
-is **ACCEPTED** (R1–R7 + C1–C4); only **M1 Slice 1** is implemented
-(`TrainingDomain` = `STRENGTH`, typed `readStrengthPrescription`, zero
-unchecked prescription casts; no schema change). `owning_domain`, worker
-routing and reader filters (Slice 2) are not implemented; ADR-0011 is
-accepted only for the Shared Core boundaries D1–D6 and D12. The M1-PRE index
-(migration 0023, PR #11) is merged but has not been rolled out to any live
-database; no M1 migration may enter a release before 0023 is rolled out and
-verified on its own. A conflict with the
+is **ACCEPTED** (R1–R7 + C1–C4) and **implemented, TESTED (PC)** in M1
+Slices 1+2: `TrainingDomain` = `STRENGTH`, typed `readStrengthPrescription`
+(zero unchecked casts); migration **0024** — enum `training_domain`
+(`STRENGTH` only), immutable `owning_domain` (DB trigger) on
+`workout_sessions` and `programs`; progression enqueue + worker
+Strength-only; every Strength reader filtered; per-command
+`DOMAIN_NOT_ENABLED` / `SESSION_DOMAIN_MISMATCH`; the mobile client sends no
+`owningDomain`. Never add a second enum value without that vertical's ADR,
+never update `owning_domain`. Migration 0023 was rolled out to QA and
+dogfood on 2026-12-18 (PASS); **0024 is merged code but NOT applied to any
+live database** — that needs its own owner approval (checklist in
+`docs/engineering/M1-SLICE-2-HANDOFF.md`). ADR-0011 is accepted only for the
+Shared Core boundaries D1–D6 and D12. A conflict with the
 contract follows the **Mandatory principle** below: STOP, REPORT, PROPOSE.
 
 ## Product
@@ -2089,12 +2094,13 @@ complete Expert program builder have started.
   device-verified state per area, and the list of docs that still describe
   Vostivo as Strength-only.
 - **`docs/engineering/`** — `MIGRATION-0023-ROLLOUT.md`: the separate,
-  owner-approved rollout checklist for migration 0023 (no M1 migration
-  enters a release before it is verified). `M1-SLICE-1-HANDOFF.md`: the M1
+  owner-approved rollout checklist for migration 0023 and its result (QA +
+  dogfood PASS, 2026-12-18). `M1-SLICE-1-HANDOFF.md`: the M1
   implementation contract and the Slice 1 handoff (typed Strength
   prescription reader, no migration; implemented). `M1-SLICE-2-HANDOFF.md`:
   `owning_domain`, immutability, Strength-only worker routing, reader
-  filters, old-client compatibility (gated on the 0023 rollout).
+  filters, old-client compatibility — implemented, test evidence, test seam
+  and the 0024 live-rollout checklist.
 - **`README.md`** — what this repo is, layout, install, commands.
 - **`docs/architecture/`** — `FOUNDATION.md`: topology, dependency
   directions, enforced boundaries, SQLCipher/key-management detail,
