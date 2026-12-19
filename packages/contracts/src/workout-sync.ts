@@ -1,4 +1,4 @@
-import type { AvailableTimeApplicationV1, ExternalWeightLoad, SetType, WorkoutPrescriptionV1 } from "@vostivo/domain";
+import type { AvailableTimeApplicationV1, ExternalWeightLoad, SetType, TrainingDomain, WorkoutPrescriptionV1 } from "@vostivo/domain";
 
 /**
  * Wire contract for the workout sync commands (spec section 18/26).
@@ -27,6 +27,14 @@ export interface StartWorkoutSessionCommandV1 extends BaseWorkoutCommandV1 {
    * whose payload is byte-for-byte unchanged.
    */
   readonly availableTimeApplication?: AvailableTimeApplicationV1;
+  /**
+   * ADR-0012 §6 — OPTIONAL, additive. Absent means `STRENGTH`, so every
+   * existing client and every command already queued in an outbox is
+   * unchanged; the M1 mobile client never sends it (R4). A value that is
+   * not an enabled domain is REJECTED per command (`DOMAIN_NOT_ENABLED`),
+   * never the whole batch.
+   */
+  readonly owningDomain?: TrainingDomain;
 }
 
 /**
@@ -143,6 +151,15 @@ export type WorkoutCommandV1 =
  */
 export const SYNC_OUTCOMES = ["APPLIED", "DUPLICATE", "STALE", "CONFLICT", "REJECTED"] as const;
 export type SyncOutcome = (typeof SYNC_OUTCOMES)[number];
+
+/**
+ * ADR-0012 per-command rejection reasons (`WorkoutCommandAcknowledgementV1.reason`):
+ * a START naming a domain that is not enabled, and a set command whose
+ * session is not a Strength session. Both are ordinary per-command REJECTED
+ * outcomes — the rest of the batch is processed normally.
+ */
+export const DOMAIN_NOT_ENABLED = "DOMAIN_NOT_ENABLED";
+export const SESSION_DOMAIN_MISMATCH = "SESSION_DOMAIN_MISMATCH";
 
 export interface WorkoutCommandAcknowledgementV1 {
   readonly commandId: string;

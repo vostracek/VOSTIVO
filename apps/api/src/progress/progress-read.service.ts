@@ -14,6 +14,7 @@ import {
   progressionDecisions,
   workoutSessions,
   type Database,
+  STRENGTH_DOMAIN,
 } from "@vostivo/database";
 import { exerciseEquipmentCatalogV1, requireStrengthPrescription, resolveScheduleDateContext, type PrescribedSetV1, type WorkoutPrescriptionV1 } from "@vostivo/domain";
 import type {
@@ -356,6 +357,7 @@ export class ProgressReadService {
           eq(programVersions.status, "ACTIVE"),
           eq(programs.status, "ACTIVE"),
           eq(programs.athleteProfileId, actor.athleteProfileId),
+          eq(programs.owningDomain, STRENGTH_DOMAIN),
         ),
       )
       .limit(1);
@@ -540,7 +542,8 @@ function canonicalClaimJoin(): SQL {
 }
 
 function canonicalCompletedSessionFilter(userId: string): SQL {
-  return and(eq(workoutSessions.userId, userId), eq(workoutSessions.status, "COMPLETED"), isNotNull(workoutSessions.completedAt))!;
+  // ADR-0012: Strength Progress reads only Strength sessions.
+  return and(eq(workoutSessions.userId, userId), eq(workoutSessions.owningDomain, STRENGTH_DOMAIN), eq(workoutSessions.status, "COMPLETED"), isNotNull(workoutSessions.completedAt))!;
 }
 
 function parseCursor(raw: string | undefined): ProgressCursor | undefined {

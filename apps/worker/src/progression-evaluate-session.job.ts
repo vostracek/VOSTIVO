@@ -1,6 +1,6 @@
 import { asc, eq } from "drizzle-orm";
 import type { PgBoss } from "pg-boss";
-import { performedExercises, workoutSessions, type Database } from "@vostivo/database";
+import { performedExercises, STRENGTH_DOMAIN, workoutSessions, type Database } from "@vostivo/database";
 import { createEntityId } from "@vostivo/domain";
 import {
   ProgressionEvaluationService,
@@ -18,6 +18,8 @@ export interface ProgressionEvaluateSessionJobResult {
   readonly evaluated: number;
   /** Exercises skipped for a known, non-retryable reason — never a count of failures still worth retrying. */
   readonly skipped: number;
+  /** ADR-0012: present (true) only when the whole session was skipped as NOT_STRENGTH_DOMAIN. */
+  readonly notStrengthDomain?: true;
 }
 
 /**
@@ -68,7 +70,7 @@ export async function processProgressionEvaluateSessionJob(
   const payload = progressionEvaluateSessionJobPayloadV1Schema.parse(rawPayload);
 
   const [session] = await db
-    .select({ id: workoutSessions.id, userId: workoutSessions.userId, status: workoutSessions.status })
+    .select({ id: workoutSessions.id, userId: workoutSessions.userId, status: workoutSessions.status, owningDomain: workoutSessions.owningDomain })
     .from(workoutSessions)
     .where(eq(workoutSessions.id, payload.workoutSessionId))
     .limit(1);
@@ -79,6 +81,14 @@ export async function processProgressionEvaluateSessionJob(
       triggerCommandId: payload.triggerCommandId,
     });
     return { workoutSessionId: payload.workoutSessionId, evaluated: 0, skipped: 0 };
+  }
+
+  // ADR-0012 §5.2: the worker checks the domain itself, independently of the
+  // enqueue guard — a non-Strength session is a final skip (job completes,
+  // never retried, no decision).
+  if (session.owningDomain !== STRENGTH_DOMAIN) {
+    logger.info("progression skipped: NOT_STRENGTH_DOMAIN", { workoutSessionId: payload.workoutSessionId });
+    return { workoutSessionId: payload.workoutSessionId, evaluated: 0, skipped: 0, notStrengthDomain: true };
   }
 
   if (session.status !== "COMPLETED") {
@@ -127,6 +137,11 @@ export async function processProgressionEvaluateSessionJob(
           performedExerciseId: exercise.id,
           reason: outcome.reason,
         });
+        break;
+      case "NOT_STRENGTH_DOMAIN":
+        // Defense in depth behind the check above — final skip, never retried.
+        skipped += 1;
+        logger.info("progression skipped: NOT_STRENGTH_DOMAIN", { workoutSessionId: payload.workoutSessionId, performedExerciseId: exercise.id });
         break;
       case "NOT_CANONICAL_OCCURRENCE_SESSION":
         // Deliberate, final skip (Planned Workout Occurrence Authority V1):

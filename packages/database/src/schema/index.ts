@@ -1,5 +1,6 @@
 export * from "./bootstrap.js";
 export * from "./identity.js";
+export * from "./training-domain.js";
 export * from "./workout.js";
 export * from "./plan.js";
 export * from "./progression.js";

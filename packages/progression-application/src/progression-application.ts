@@ -4,6 +4,7 @@ import {
   plannedSets,
   plannedWorkouts,
   programVersions,
+  programs,
   progressionApplicationCommands,
   progressionApplications,
   progressionDecisions,
@@ -12,6 +13,7 @@ import {
   type Database,
   type ExpectedEffectiveLoadRow,
   type LoadingCapabilitySnapshotRow,
+  STRENGTH_DOMAIN,
 } from "@vostivo/database";
 import { createEntityId } from "@vostivo/domain";
 import type { ProgressionActorV1 } from "./actor.js";
@@ -198,6 +200,8 @@ async function resolvePlanContext(db: Database, prescriptionExerciseId: string):
     .innerJoin(trainingCycles, eq(trainingCycles.id, plannedWorkouts.trainingCycleId))
     .innerJoin(trainingBlocks, eq(trainingBlocks.id, trainingCycles.trainingBlockId))
     .innerJoin(programVersions, eq(programVersions.id, trainingBlocks.programVersionId))
+    // ADR-0012 R3.4: a progression overlay is only ever created on a Strength program's slot.
+    .innerJoin(programs, and(eq(programs.id, programVersions.programId), eq(programs.owningDomain, STRENGTH_DOMAIN)))
     .where(eq(plannedExercises.id, prescriptionExerciseId))
     .limit(1);
 

@@ -1,5 +1,5 @@
 import { and, desc, eq } from "drizzle-orm";
-import { equipmentAdaptationApplications, performedExercises, performedSets, workoutSessions, type Database } from "@vostivo/database";
+import { equipmentAdaptationApplications, performedExercises, performedSets, workoutSessions, type Database, STRENGTH_DOMAIN } from "@vostivo/database";
 import { exerciseEquipmentCatalogV1, type ExternalWeightLoad, type PrescribedExerciseSubstitutionV1 } from "@vostivo/domain";
 import type { AuthenticatedActor } from "../auth/authenticated-actor.js";
 import { deriveEquipmentAdaptation } from "./equipment-adaptation-preview.service.js";
@@ -107,7 +107,7 @@ export async function resolveSubstituteWorkingLoad(db: Database, userId: string,
     .from(performedSets)
     .innerJoin(performedExercises, eq(performedExercises.id, performedSets.performedExerciseId))
     .innerJoin(workoutSessions, eq(workoutSessions.id, performedExercises.workoutSessionId))
-    .where(and(eq(workoutSessions.userId, userId), eq(performedExercises.exerciseRef, exerciseRef), eq(performedSets.setType, "WORKING"), eq(performedSets.completionState, "COMPLETED")))
+    .where(and(eq(workoutSessions.userId, userId), eq(workoutSessions.owningDomain, STRENGTH_DOMAIN), eq(performedExercises.exerciseRef, exerciseRef), eq(performedSets.setType, "WORKING"), eq(performedSets.completionState, "COMPLETED")))
     .orderBy(desc(workoutSessions.startedAt), desc(performedSets.completedAt))
     .limit(50);
   const latestSession = rows[0]?.workoutSessionId;

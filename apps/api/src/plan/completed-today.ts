@@ -1,5 +1,5 @@
 import { and, desc, eq, gte, isNotNull, lt } from "drizzle-orm";
-import { plannedWorkoutOccurrenceClaims, plannedWorkouts, programVersions, programs, trainingBlocks, trainingCycles, workoutSessions, type Database } from "@vostivo/database";
+import { plannedWorkoutOccurrenceClaims, plannedWorkouts, programVersions, programs, trainingBlocks, trainingCycles, workoutSessions, type Database, STRENGTH_DOMAIN } from "@vostivo/database";
 import { resolveScheduleDateContext } from "@vostivo/domain";
 import type { PlanCompletedTodayV1 } from "@vostivo/contracts";
 
@@ -50,6 +50,9 @@ export async function findCompletedToday(
       and(
         eq(plannedWorkoutOccurrenceClaims.userId, owner.userId),
         eq(programs.athleteProfileId, owner.athleteProfileId),
+        // ADR-0012: Strength "completed today" — Strength program, Strength session.
+        eq(programs.owningDomain, STRENGTH_DOMAIN),
+        eq(workoutSessions.owningDomain, STRENGTH_DOMAIN),
         eq(workoutSessions.status, "COMPLETED"),
         isNotNull(workoutSessions.completedAt),
         gte(workoutSessions.completedAt, new Date(dayStartUtc - DAY_MS)),

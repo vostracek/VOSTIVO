@@ -10,6 +10,7 @@ import {
   trainingBlocks,
   trainingCycles,
   type Database,
+  STRENGTH_DOMAIN,
 } from "@vostivo/database";
 import {
   asEntityId,
@@ -184,7 +185,8 @@ export class PlanReadService {
       .innerJoin(trainingBlocks, eq(trainingBlocks.id, trainingCycles.trainingBlockId))
       .innerJoin(programVersions, eq(programVersions.id, trainingBlocks.programVersionId))
       .innerJoin(programs, eq(programs.id, programVersions.programId))
-      .where(and(eq(plannedWorkouts.id, plannedWorkoutId), eq(programs.athleteProfileId, actor.athleteProfileId)))
+      // ADR-0012 R2: a planned workout of another sport's program is not a Strength Workout Preview (404).
+      .where(and(eq(plannedWorkouts.id, plannedWorkoutId), eq(programs.athleteProfileId, actor.athleteProfileId), eq(programs.owningDomain, STRENGTH_DOMAIN)))
       .limit(1);
     if (ownedWorkout === undefined) return undefined;
     const workoutRow = ownedWorkout.workout;

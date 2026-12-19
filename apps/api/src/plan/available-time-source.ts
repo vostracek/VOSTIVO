@@ -23,6 +23,8 @@ export interface OwnedPlannedWorkoutSource {
   readonly programVersionId: string;
   readonly programVersionStatus: "DRAFT" | "ACTIVE" | "SUPERSEDED";
   readonly programStatus: "ACTIVE" | "ARCHIVED";
+  /** ADR-0012 R2: the owning program's sport — callers accept only the domain they serve. */
+  readonly programOwningDomain: "STRENGTH";
 }
 
 /**
@@ -42,6 +44,7 @@ export async function findOwnedPlannedWorkoutSource(
       programVersionId: programVersions.id,
       programVersionStatus: programVersions.status,
       programStatus: programs.status,
+      programOwningDomain: programs.owningDomain,
     })
     .from(plannedWorkouts)
     .innerJoin(trainingCycles, eq(trainingCycles.id, plannedWorkouts.trainingCycleId))

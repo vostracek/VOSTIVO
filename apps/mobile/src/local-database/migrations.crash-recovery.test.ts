@@ -36,6 +36,7 @@ const ALL_IDS = [
   "0010_local_workout_sessions_finish_seq",
   "0011_local_performed_sets_set_type",
   "0012_local_workout_sessions_available_time_application",
+  "0013_local_workout_sessions_owning_domain",
 ];
 
 const ADD_COLUMN_MIGRATIONS: readonly [string, string, string][] = [
@@ -45,6 +46,7 @@ const ADD_COLUMN_MIGRATIONS: readonly [string, string, string][] = [
   ["0010_local_workout_sessions_finish_seq", "local_workout_sessions", "finish_seq"],
   ["0011_local_performed_sets_set_type", "local_performed_sets", "set_type"],
   ["0012_local_workout_sessions_available_time_application", "local_workout_sessions", "available_time_application_json"],
+  ["0013_local_workout_sessions_owning_domain", "local_workout_sessions", "owning_domain"],
 ];
 
 type CrashPoint = "before-statement" | "after-statement" | "after-ledger";
@@ -214,11 +216,11 @@ describe("CC-02 local migration crash recovery (real SIGKILL, real SQLite files)
       sets: db.prepare("SELECT * FROM local_performed_sets").all(),
       outbox: db.prepare("SELECT * FROM sync_outbox").all(),
     }));
-    // Only the one later migration (0012) adds a NULL column to the session row.
+    // Only the later migrations add columns to the session row: 0012 (NULL) and 0013 (STRENGTH default).
     expect(dataAfter.exercises).toEqual(dataBefore.exercises);
     expect(dataAfter.sets).toEqual(dataBefore.sets);
     expect(dataAfter.outbox).toEqual(dataBefore.outbox);
-    expect(dataAfter.sessions).toEqual(dataBefore.sessions.map((row) => ({ ...(row as object), available_time_application_json: null })));
+    expect(dataAfter.sessions).toEqual(dataBefore.sessions.map((row) => ({ ...(row as object), available_time_application_json: null, owning_domain: "STRENGTH" })));
 
     // The app itself can read it back.
     const connection = openTestLocalDatabase(path);

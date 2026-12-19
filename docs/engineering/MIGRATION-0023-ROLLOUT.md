@@ -1,8 +1,9 @@
 # Migration 0023 — separate rollout checklist
 
-- **Status**: PREPARED, NOT PERFORMED. Every environment needs its own
-  explicit owner approval. Merging PR #11 (`c82af51`) is **not** approval
-  to migrate any database.
+- **Status**: PERFORMED on QA and dogfood (2026-12-18), both PASS — see the
+  result record at the end. Each environment had its own explicit owner
+  approval; merging PR #11 (`c82af51`) was never approval to migrate a
+  database. The ADR-0012 C3 gate below is therefore met.
 - **Migration**: `packages/database/drizzle/0023_slippery_selene.sql`. It
   creates `performed_exercises_workout_session_id_idx` (btree on
   `app.performed_exercises.workout_session_id`) with
@@ -62,7 +63,10 @@
 
 ## Result record
 
-| Environment | Date | Operator | Steps 1–13 | Notes |
-| ----------- | ---- | -------- | ---------- | ----- |
-| QA          | —    | —        | NOT RUN    |       |
-| Dogfood     | —    | —        | NOT RUN    |       |
+| Environment | Date       | Operator                       | Steps 1–13 | Notes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ----------- | ---------- | ------------------------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| QA          | 2026-12-18 | Claude Code (owner-authorized) | PASS       | Run from a clean worktree at `3502246`, no later migration. Backup + restore check OK; rehearsal on a restored copy 23 → 24 with every app table unchanged. Live: applied, history 24 rows (newest = 0023), index valid and ready, no waiting queries, well under 1 s, WAL ≈ index size. Data fingerprint of every app table identical before, after and after the smoke check; protected QA fixtures unchanged. Read-only smoke: health live/ready 200, Progress overview/history/detail and Plan 200, no error logs. |
+| Dogfood     | 2026-12-18 | Claude Code (owner-authorized) | PASS       | Same code. Manual backup + restore check OK; rehearsal on a restored copy 23 → 24, data unchanged. Live via `pnpm dogfood bootstrap` (its own pre-migration backup + restore check, then migrate): history 24 rows, index valid, no waiting queries, WAL ≈ index size. Every app table identical before/after. Smoke: health live/ready 200, unauthenticated Progress 401, no error logs.                                                                                                                              |
+
+Detailed operator evidence (backups, fingerprints, logs) is kept outside
+this public repository.

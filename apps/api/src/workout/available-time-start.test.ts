@@ -29,7 +29,7 @@ function rows(): AvailableTimeExerciseRow[] {
 }
 
 function provenance(status: "ACTIVE" | "SUPERSEDED" = "ACTIVE", exercises = rows()): StartProvenance {
-  return { kind: "PLANNED", source: { plannedWorkoutId: WORKOUT, programVersionId: VERSION, programVersionStatus: status, programStatus: "ACTIVE" }, exercises };
+  return { kind: "PLANNED", source: { plannedWorkoutId: WORKOUT, programVersionId: VERSION, programVersionStatus: status, programStatus: "ACTIVE", programOwningDomain: "STRENGTH" }, exercises };
 }
 
 function fullPrescription(): WorkoutPrescriptionV1 {

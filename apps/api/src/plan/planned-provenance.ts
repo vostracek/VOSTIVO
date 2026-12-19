@@ -70,6 +70,8 @@ export async function resolveStartProvenance(
   db: Database,
   userId: string,
   snapshot: WorkoutPrescriptionV1,
+  /** ADR-0012: the session's own domain; a planned workout is attachable only from a program of the same domain. */
+  sessionDomain: "STRENGTH",
 ): Promise<Result<StartProvenance, StartProvenanceError>> {
   const identities = collectIdentities(snapshot);
   const workoutId = snapshot.prescriptionId;
@@ -77,6 +79,7 @@ export async function resolveStartProvenance(
   if (UUID_PATTERN.test(workoutId)) {
     const owned = await findOwnedPlannedWorkoutSource(db, userId, workoutId);
     if (owned !== undefined) {
+      if (owned.programOwningDomain !== sessionDomain) return err("INVALID_PLAN_PROVENANCE");
       const exercises = await loadAvailableTimeExerciseRows(db, owned.plannedWorkoutId);
       const setIdsByExercise = new Map(exercises.map((exercise) => [exercise.id, new Set(exercise.sets.map((set) => set.id))]));
       for (const exercise of identities.exercises) {

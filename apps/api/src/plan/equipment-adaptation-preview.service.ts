@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import { athleteProfiles, plannedExercises, plannedSets, plannedWorkouts, programVersions, programs, trainingBlocks, trainingCycles, type Database } from "@vostivo/database";
+import { athleteProfiles, plannedExercises, plannedSets, plannedWorkouts, programVersions, programs, trainingBlocks, trainingCycles, type Database, STRENGTH_DOMAIN } from "@vostivo/database";
 import type { EquipmentAdaptationNotApplicableErrorV1, EquipmentAdaptationPreviewRequestV1, EquipmentAdaptationPreviewResponseV1 } from "@vostivo/contracts";
 import { EXERCISE_EQUIPMENT_CATALOG_VERSION_V1, repTargetFromRange, requireAthleteTimeZoneDate } from "@vostivo/domain";
 import { findCanonicalOccurrenceSessions } from "@vostivo/progression-application";
@@ -64,7 +64,7 @@ export async function resolveEquipmentAdaptationTarget(db: Database, actor: Auth
     .innerJoin(programVersions, eq(programVersions.id, trainingBlocks.programVersionId))
     .innerJoin(programs, eq(programs.id, programVersions.programId))
     .innerJoin(athleteProfiles, eq(athleteProfiles.id, programs.athleteProfileId))
-    .where(and(eq(plannedWorkouts.id, plannedWorkoutId), eq(athleteProfiles.id, actor.athleteProfileId), eq(athleteProfiles.userId, actor.userId)))
+    .where(and(eq(plannedWorkouts.id, plannedWorkoutId), eq(athleteProfiles.id, actor.athleteProfileId), eq(athleteProfiles.userId, actor.userId), eq(programs.owningDomain, STRENGTH_DOMAIN))) // ADR-0012 R2
     .limit(1);
   if (target === undefined) throw new NotFoundException("Planned workout not found");
 
