@@ -4,6 +4,7 @@ import {
   performedSets,
   progressionDecisions,
   workoutSessions,
+  STRENGTH_DOMAIN,
   type Database,
 } from "@vostivo/database";
 import { resolveOccurrenceSessionRoles } from "./planned-occurrence-authority.js";
@@ -64,6 +65,12 @@ export type ProgressionEvaluationOutcome =
   | { readonly status: "PERSISTED"; readonly decision: PersistedProgressionDecision; readonly wasNewlyCreated: boolean }
   | { readonly status: "SOURCE_NOT_FOUND" }
   | { readonly status: "SOURCE_SESSION_NOT_COMPLETED" }
+  /**
+   * ADR-0012 §5.2 / R3 (defense in depth): the anchor session belongs to
+   * another training domain. Strength progression never evaluates it — a
+   * deliberate, final skip, never a retryable failure and never a decision.
+   */
+  | { readonly status: "NOT_STRENGTH_DOMAIN" }
   /**
    * Planned Workout Occurrence Authority V1: the anchor session is a
    * SECONDARY session of a claimed planned occurrence (e.g. a second device
@@ -131,6 +138,7 @@ export class ProgressionEvaluationService {
         sessionId: workoutSessions.id,
         sessionUserId: workoutSessions.userId,
         sessionStatus: workoutSessions.status,
+        sessionOwningDomain: workoutSessions.owningDomain,
         prescriptionSnapshot: workoutSessions.prescriptionSnapshot,
       })
       .from(performedExercises)
@@ -149,6 +157,9 @@ export class ProgressionEvaluationService {
     // isn't yours" from "doesn't exist" to an untrusted caller.
     if (anchorRow === undefined || anchorRow.sessionUserId !== actor.userId) {
       return { status: "SOURCE_NOT_FOUND" };
+    }
+    if (anchorRow.sessionOwningDomain !== STRENGTH_DOMAIN) {
+      return { status: "NOT_STRENGTH_DOMAIN" };
     }
     if (anchorRow.sessionStatus !== "COMPLETED") {
       return { status: "SOURCE_SESSION_NOT_COMPLETED" };
@@ -280,7 +291,9 @@ export class ProgressionEvaluationService {
     const sessionRows = await this.db
       .select({ id: workoutSessions.id, status: workoutSessions.status, prescriptionSnapshot: workoutSessions.prescriptionSnapshot })
       .from(workoutSessions)
-      .where(inArray(workoutSessions.id, sessionIds));
+      // ADR-0012 R3: only Strength sessions can ever be Strength evidence;
+      // any other domain's session is simply absent -> excluded below.
+      .where(and(inArray(workoutSessions.id, sessionIds), eq(workoutSessions.owningDomain, STRENGTH_DOMAIN)));
     const sessionsById = new Map(sessionRows.map((r) => [r.id, r]));
     // Planned Workout Occurrence Authority V1: a SECONDARY session never
     // counts as planned evidence — one planned occurrence must never be

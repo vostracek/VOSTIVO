@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { athleteProfiles, programVersions, programs, trainingBlocks, trainingCycles, type Database } from "@vostivo/database";
+import { athleteProfiles, programVersions, programs, trainingBlocks, trainingCycles, type Database, STRENGTH_DOMAIN } from "@vostivo/database";
 import { classifyScheduleCalendar, resolveScheduleDateContext, type ScheduleCalendarState, type ScheduleCycleRef, type ScheduleDateContext } from "@vostivo/domain";
 import type { AuthenticatedActor } from "../auth/authenticated-actor.js";
 
@@ -28,7 +28,9 @@ export async function resolveActiveProgram(db: Database, athleteProfileId: strin
   const active = await db
     .select({ id: programs.id })
     .from(programs)
-    .where(and(eq(programs.athleteProfileId, athleteProfileId), eq(programs.status, "ACTIVE")));
+    // ADR-0012 R2: only a Strength program is ever the Strength vertical's plan
+    // (another sport's program is never read as Today/Plan/Preview/Missed).
+    .where(and(eq(programs.athleteProfileId, athleteProfileId), eq(programs.status, "ACTIVE"), eq(programs.owningDomain, STRENGTH_DOMAIN)));
   if (active.length === 0) return { kind: "NONE" };
   if (active.length > 1) return { kind: "AMBIGUOUS", programIds: active.map((p) => p.id).sort() };
 

@@ -1,5 +1,5 @@
 import { and, desc, eq, sql } from "drizzle-orm";
-import { performedExercises, performedSets, workoutSessions, type Database } from "@vostivo/database";
+import { performedExercises, performedSets, STRENGTH_DOMAIN, workoutSessions, type Database } from "@vostivo/database";
 import type { ExternalWeightLoad, PerformedSetCompletionState, SetType } from "@vostivo/domain";
 import type { ProgressionActorV1 } from "./actor.js";
 
@@ -117,6 +117,8 @@ export class WorkoutHistoryService {
       .where(
         and(
           eq(workoutSessions.userId, actor.userId),
+          // ADR-0012 R3: Strength exposures come only from Strength sessions.
+          eq(workoutSessions.owningDomain, STRENGTH_DOMAIN),
           eq(performedExercises.exerciseRef, exerciseRef),
           eq(performedSets.setType, "WORKING"),
         ),

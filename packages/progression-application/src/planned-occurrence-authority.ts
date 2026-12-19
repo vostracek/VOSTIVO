@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { plannedWorkoutOccurrenceClaims, workoutSessions, type Database } from "@vostivo/database";
+import { plannedWorkoutOccurrenceClaims, workoutSessions, type Database, STRENGTH_DOMAIN } from "@vostivo/database";
 import { createEntityId, type OccurrenceSessionRole } from "@vostivo/domain";
 
 /**
@@ -87,7 +87,8 @@ export async function findCanonicalOccurrenceSessions(
     })
     .from(plannedWorkoutOccurrenceClaims)
     // The canonical session must be the claimant's own (defence in depth: a claim never points elsewhere).
-    .innerJoin(workoutSessions, and(eq(workoutSessions.id, plannedWorkoutOccurrenceClaims.canonicalWorkoutSessionId), eq(workoutSessions.userId, userId)))
+    // ADR-0012: only a Strength session can represent a (Strength) planned occurrence.
+    .innerJoin(workoutSessions, and(eq(workoutSessions.id, plannedWorkoutOccurrenceClaims.canonicalWorkoutSessionId), eq(workoutSessions.userId, userId), eq(workoutSessions.owningDomain, STRENGTH_DOMAIN)))
     .where(and(eq(plannedWorkoutOccurrenceClaims.userId, userId), inArray(plannedWorkoutOccurrenceClaims.plannedWorkoutId, [...plannedWorkoutIds])));
   for (const row of rows) result.set(row.plannedWorkoutId, row);
   return result;
