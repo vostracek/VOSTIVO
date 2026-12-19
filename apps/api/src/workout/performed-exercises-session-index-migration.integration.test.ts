@@ -28,6 +28,8 @@ import { requireDisposableDatabaseUrl } from "../../../../packages/test-fixtures
 const MIGRATION_DATABASE_URL = requireDisposableDatabaseUrl("MIGRATION_DATABASE_URL");
 const MIGRATIONS_DIR = new URL("../../../../packages/database/drizzle/", import.meta.url).pathname;
 const TARGET = "0023_";
+/** 0023 is proven in isolation: later migrations (0024+) are not part of these assertions. */
+const AFTER_TARGET = "0024_";
 const INDEX_NAME = "performed_exercises_workout_session_id_idx";
 const INDEX_DEF = `CREATE INDEX ${INDEX_NAME} ON app.performed_exercises USING btree (workout_session_id)`;
 
@@ -169,8 +171,8 @@ describe("performed_exercises(workout_session_id) index migration 0023 (scratch 
     const schemaBefore = await schemaFingerprintWithoutTargetIndex(sql);
     const appliedBefore = await appliedMigrationCount(sql);
 
-    await migrate(drizzle(sql), { migrationsFolder: MIGRATIONS_DIR });
-    await migrate(drizzle(sql), { migrationsFolder: MIGRATIONS_DIR });
+    await migrate(drizzle(sql), { migrationsFolder: folder(AFTER_TARGET) });
+    await migrate(drizzle(sql), { migrationsFolder: folder(AFTER_TARGET) });
 
     expect(await targetIndex(sql)).toBe(INDEX_DEF);
     expect(await appliedMigrationCount(sql)).toBe(appliedBefore + 1);
@@ -218,7 +220,7 @@ describe("performed_exercises(workout_session_id) index migration 0023 (scratch 
     await writerTx`LOCK TABLE app.performed_exercises IN ROW EXCLUSIVE MODE`;
 
     const startedAt = Date.now();
-    const failure = await migrate(drizzle(sql), { migrationsFolder: MIGRATIONS_DIR }).then(
+    const failure = await migrate(drizzle(sql), { migrationsFolder: folder(AFTER_TARGET) }).then(
       () => undefined,
       (error: unknown) => error,
     );
@@ -232,7 +234,7 @@ describe("performed_exercises(workout_session_id) index migration 0023 (scratch 
     expect(await appliedMigrationCount(sql)).toBe(appliedBefore);
 
     await writerTx`COMMIT`;
-    await migrate(drizzle(sql), { migrationsFolder: MIGRATIONS_DIR });
+    await migrate(drizzle(sql), { migrationsFolder: folder(AFTER_TARGET) });
     expect(await targetIndex(sql)).toBe(INDEX_DEF);
     expect(await appliedMigrationCount(sql)).toBe(appliedBefore + 1);
   }, 30_000);

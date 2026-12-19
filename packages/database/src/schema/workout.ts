@@ -1,6 +1,7 @@
 import { bigserial, index, integer, jsonb, primaryKey, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { appSchema, users } from "./identity.js";
+import { trainingDomainEnum } from "./training-domain.js";
 
 export const WORKOUT_SESSION_STATUS_VALUES = ["ACTIVE", "COMPLETED"] as const;
 export const workoutSessionStatusEnum = appSchema.enum(
@@ -42,6 +43,9 @@ export const workoutSessions = appSchema.table(
     // FINISH command must never move it (see workout-command-processing.ts).
     // Null while status = 'ACTIVE'.
     finishSeq: integer("finish_seq"),
+    // ADR-0012: the session's sport. Set once at START (absent on the wire =
+    // STRENGTH); immutable afterwards (DB trigger, migration 0024).
+    owningDomain: trainingDomainEnum("owning_domain").notNull().default("STRENGTH"),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   },

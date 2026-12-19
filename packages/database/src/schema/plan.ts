@@ -1,6 +1,7 @@
 import { check, date, integer, jsonb, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { appSchema, athleteProfiles } from "./identity.js";
+import { trainingDomainEnum } from "./training-domain.js";
 
 /**
  * Program hierarchy for the Plan & Workout Prescription vertical slice:
@@ -29,6 +30,9 @@ export const programs = appSchema.table("programs", {
     .references(() => athleteProfiles.id),
   name: text("name").notNull(),
   status: programStatusEnum("status").notNull().default("ACTIVE"),
+  // ADR-0012 R2: the program's sport; owns its versions, blocks, cycles and
+  // planned workouts (no duplicated column below). Immutable (migration 0024).
+  owningDomain: trainingDomainEnum("owning_domain").notNull().default("STRENGTH"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
