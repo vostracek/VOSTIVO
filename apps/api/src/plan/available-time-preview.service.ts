@@ -1,4 +1,5 @@
 import { ConflictException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from "@nestjs/common";
+import { STRENGTH_DOMAIN } from "@vostivo/database";
 import type { Database } from "@vostivo/database";
 import type { AvailableTimePreviewResponseV1 } from "@vostivo/contracts";
 import { DATABASE } from "../database/database.module.js";
@@ -33,7 +34,8 @@ export class AvailableTimePreviewService {
     // existence leakage); the request never establishes ownership.
     if (actor.athleteProfileId === undefined) throw new NotFoundException("Planned workout not found");
     const owned = await findOwnedPlannedWorkoutSource(this.db, actor.userId, plannedWorkoutId);
-    if (owned === undefined) throw new NotFoundException("Planned workout not found");
+    // ADR-0012 R2: another sport's planned workout is not a Strength preview target (same 404).
+    if (owned === undefined || owned.programOwningDomain !== STRENGTH_DOMAIN) throw new NotFoundException("Planned workout not found");
 
     // Pre-start only (Slice B §11): an ACTIVE or COMPLETED session for this
     // occurrence means Resume (or history) wins — never a new adjusted

@@ -6,6 +6,7 @@ import {
   workoutChangeCursor,
   workoutCommandReceipts,
   workoutSessions,
+  STRENGTH_DOMAIN,
   type Database,
 } from "@vostivo/database";
 import { validateExternalWeightLoad } from "@vostivo/domain";
@@ -15,6 +16,7 @@ import { resolveStartProvenance } from "../plan/planned-provenance.js";
 import { lockPlannedOccurrence } from "../plan/occurrence-lock.js";
 import { consumeEquipmentApplication, decideEquipmentSubstitutionStart, retireEquipmentApplication } from "./equipment-substitution-start.js";
 import { decideAvailableTimeStart, insertAvailableTimeApplication, type AvailableTimeVerification } from "./available-time-start.js";
+import { SESSION_DOMAIN_MISMATCH } from "@vostivo/contracts";
 import type {
   CompleteSetCommandV1,
   FinishWorkoutSessionCommandV1,
@@ -85,6 +87,8 @@ function getCause(error: unknown): unknown {
 
 interface SetMutationResult {
   readonly outcome: StoredOutcome;
+  /** Optional safe reason for a REJECTED outcome (ADR-0012 `SESSION_DOMAIN_MISMATCH`); returned on the fresh acknowledgement only. */
+  readonly reason?: string;
   /** Non-null only once ownership is confirmed — see the receipt-population note on `workoutCommandReceipts`. */
   readonly sessionId: string | null;
   /**
@@ -183,10 +187,14 @@ export async function processWorkoutCommand(
         });
       }
 
-      return mutation.outcome;
+      return mutation;
     });
 
-    return { commandId: command.commandId, outcome: toClientOutcome({ outcome }, false) };
+    return {
+      commandId: command.commandId,
+      outcome: toClientOutcome({ outcome: outcome.outcome }, false),
+      ...(outcome.reason !== undefined ? { reason: outcome.reason } : {}),
+    };
   } catch (error) {
     if (error instanceof OwnershipUnresolvedRejection) {
       return { commandId: command.commandId, outcome: "REJECTED" };
@@ -229,7 +237,9 @@ async function applyMutation(
       return {
         outcome: result.outcome,
         sessionId: null,
-        progressionTriggerSessionId: result.transitioned ? command.workoutSessionId : null,
+        // ADR-0012 §5.1 / R3: Strength progression is enqueued ONLY for a
+        // Strength session; finishing any other domain's session never does.
+        progressionTriggerSessionId: result.transitioned && result.strength ? command.workoutSessionId : null,
       };
     }
   }
@@ -254,7 +264,7 @@ async function applyStartWorkoutSession(
   // identities) or a genuinely unplanned prescription. Foreign provenance
   // -> REJECTED, nothing persisted (see planned-provenance.ts); another
   // user's planned workout is a foreign-ownership failure (no receipt).
-  const provenance = await resolveStartProvenance(tx, userId, command.prescription);
+  const provenance = await resolveStartProvenance(tx, userId, command.prescription, command.owningDomain ?? STRENGTH_DOMAIN);
   if (!provenance.ok) {
     if (provenance.error === "FOREIGN_PLANNED_WORKOUT") throw new OwnershipUnresolvedRejection();
     return "REJECTED";
@@ -291,6 +301,8 @@ async function applyStartWorkoutSession(
       prescriptionSnapshot: command.prescription,
       startedAt: new Date(command.startedAt),
       status: "ACTIVE",
+      // ADR-0012: written once, here; absent on the wire = STRENGTH (R4). Never updated afterwards.
+      owningDomain: command.owningDomain ?? STRENGTH_DOMAIN,
     })
     .onConflictDoNothing({ target: workoutSessions.id })
     .returning({ id: workoutSessions.id });
@@ -336,12 +348,14 @@ async function applyStartWorkoutSession(
   // claimed by a different user; a session id taken by someone else is a
   // foreign-ownership rejection with no receipt).
   const [existing] = await tx
-    .select({ userId: workoutSessions.userId })
+    .select({ userId: workoutSessions.userId, owningDomain: workoutSessions.owningDomain })
     .from(workoutSessions)
     .where(eq(workoutSessions.id, command.workoutSessionId))
     .limit(1);
 
   if (existing === undefined || existing.userId !== userId) throw new OwnershipUnresolvedRejection();
+  // A replayed START may never re-label an existing session's sport (ADR-0012 R1).
+  if (existing.owningDomain !== (command.owningDomain ?? STRENGTH_DOMAIN)) return "REJECTED";
   return "APPLIED";
 }
 
@@ -469,7 +483,13 @@ async function applyCompleteSet(
   // concurrent requests/instances. Lock order is session -> performed rows;
   // no path locks a performed row and then its session.
   const [session] = await tx
-    .select({ userId: workoutSessions.userId, status: workoutSessions.status, finishSeq: workoutSessions.finishSeq, prescriptionSnapshot: workoutSessions.prescriptionSnapshot })
+    .select({
+      userId: workoutSessions.userId,
+      status: workoutSessions.status,
+      finishSeq: workoutSessions.finishSeq,
+      prescriptionSnapshot: workoutSessions.prescriptionSnapshot,
+      owningDomain: workoutSessions.owningDomain,
+    })
     .from(workoutSessions)
     .where(eq(workoutSessions.id, command.workoutSessionId))
     .limit(1)
@@ -480,6 +500,13 @@ async function applyCompleteSet(
   // legitimate claim by its actual owner, even if rejected below for
   // other reasons (bad load, or the Finish causal-boundary gate).
   const sessionId = command.workoutSessionId;
+
+  // ADR-0012 §5.4 / R3: a Strength set may only be written into a Strength
+  // session. Same-owner per-command rejection (receipt persisted), checked
+  // before any read or write of performed data.
+  if (session.owningDomain !== STRENGTH_DOMAIN) {
+    return { outcome: "REJECTED", reason: SESSION_DOMAIN_MISMATCH, sessionId, progressionTriggerSessionId: null };
+  }
 
   // CORE-FIX-01 (CORE-AUDIT-01 F-01): an already-existing performedSetId must
   // be THIS command's own set — same performed exercise (hence same session
@@ -603,6 +630,7 @@ async function applyReopenSet(
       sessionId: workoutSessions.id,
       status: workoutSessions.status,
       finishSeq: workoutSessions.finishSeq,
+      owningDomain: workoutSessions.owningDomain,
     })
     .from(performedSets)
     .innerJoin(performedExercises, eq(performedExercises.id, performedSets.performedExerciseId))
@@ -610,6 +638,11 @@ async function applyReopenSet(
     .where(eq(performedSets.id, command.performedSetId))
     .limit(1);
   if (owner === undefined || owner.userId !== userId) throw new OwnershipUnresolvedRejection(); // BOLA (spec 25)
+
+  // ADR-0012 §5.4: see applyCompleteSet.
+  if (owner.owningDomain !== STRENGTH_DOMAIN) {
+    return { outcome: "REJECTED", reason: SESSION_DOMAIN_MISMATCH, sessionId: owner.sessionId, progressionTriggerSessionId: null };
+  }
 
   // Same Finish causal-boundary gate as applyCompleteSet — see there for
   // the full reasoning.
@@ -664,16 +697,17 @@ async function applyFinishWorkoutSession(
   tx: Database,
   userId: string,
   command: FinishWorkoutSessionCommandV1,
-): Promise<{ readonly outcome: StoredOutcome; readonly transitioned: boolean }> {
+): Promise<{ readonly outcome: StoredOutcome; readonly transitioned: boolean; readonly strength: boolean }> {
   const [session] = await tx
-    .select({ userId: workoutSessions.userId, status: workoutSessions.status })
+    .select({ userId: workoutSessions.userId, status: workoutSessions.status, owningDomain: workoutSessions.owningDomain })
     .from(workoutSessions)
     .where(eq(workoutSessions.id, command.workoutSessionId))
     .limit(1);
   if (session === undefined || session.userId !== userId) throw new OwnershipUnresolvedRejection(); // BOLA (spec 44)
 
+  const strength = session.owningDomain === STRENGTH_DOMAIN;
   if (session.status === "COMPLETED") {
-    return { outcome: "APPLIED", transitioned: false };
+    return { outcome: "APPLIED", transitioned: false, strength };
   }
 
   await tx
@@ -692,7 +726,7 @@ async function applyFinishWorkoutSession(
   // duplicate commandId, and the branch above absorbs a distinct-commandId
   // FINISH replay against an already-COMPLETED session) — the correct,
   // single point to schedule the durable evaluation job from.
-  return { outcome: "APPLIED", transitioned: true };
+  return { outcome: "APPLIED", transitioned: true, strength };
 }
 
 function resourceTypeFor(command: WorkoutCommandV1): string {

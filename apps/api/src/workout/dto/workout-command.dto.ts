@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   Min,
   ValidateNested,
 } from "class-validator";
@@ -66,6 +67,17 @@ export class WorkoutCommandDto {
   @IsOptional()
   @IsObject()
   availableTimeApplication?: Record<string, unknown>;
+
+  /**
+   * ADR-0012 §6 — optional, START only; absent = STRENGTH. Any string is
+   * accepted HERE on purpose: an unknown domain must be a per-command
+   * REJECTED (`DOMAIN_NOT_ENABLED`, decided in the sync service), never a
+   * whole-batch 400 from validation.
+   */
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  owningDomain?: string;
 
   // COMPLETE_SET_V1
   @IsOptional()

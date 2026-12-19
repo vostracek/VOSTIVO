@@ -2,6 +2,7 @@ import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import type { PgBoss } from "pg-boss";
 import type { Database } from "@vostivo/database";
 import {
+  DOMAIN_NOT_ENABLED,
   SYNC_OWNER_MISMATCH,
   type SyncWorkoutCommandsResponse,
   type WorkoutCommandAcknowledgementV1,
@@ -9,7 +10,7 @@ import {
 import { DATABASE } from "../database/database.module.js";
 import { PGBOSS_PRODUCER } from "../queue/pgboss-producer.module.js";
 import type { SyncWorkoutCommandsRequestDto } from "./dto/workout-command.dto.js";
-import { toWorkoutCommandV1 } from "./workout-command-mapping.js";
+import { isDisabledDomainStart, toWorkoutCommandV1 } from "./workout-command-mapping.js";
 import { processWorkoutCommand } from "./workout-command-processing.js";
 
 @Injectable()
@@ -36,6 +37,13 @@ export class WorkoutSyncService {
     // each other (e.g. COMPLETE_SET_V1 referencing a session just created
     // by an earlier START_WORKOUT_SESSION_V1 in the same batch).
     for (const commandDto of request.commands) {
+      // ADR-0012 §6: a START for a domain that is not enabled is refused for
+      // that command only — stateless like a malformed command (no receipt,
+      // nothing written), the rest of the batch continues.
+      if (isDisabledDomainStart(commandDto)) {
+        acknowledgements.push({ commandId: commandDto.commandId, outcome: "REJECTED", reason: DOMAIN_NOT_ENABLED });
+        continue;
+      }
       const command = toWorkoutCommandV1(commandDto);
       if (command === null) {
         acknowledgements.push({
